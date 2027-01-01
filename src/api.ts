@@ -1,18 +1,31 @@
 // All calls to the FastAPI backend (job-agent/api.py) are in this file.
 
 export type Job = {
-  id: string
+  id: string // short id inside one chat, for example "J1"
+  uid: string // the real id, the same as SavedJob.id
   title: string
+  company: string
+  place: string // which searched place it was found in, for example "India"
   location: string
+  remote: boolean
   experience: string
   skills: string[]
+  posted: string
+  source: string
+  apply_link: string
 }
+
+export type JobStatus = 'Saved' | 'Applied' | 'Interview' | 'Offer' | 'Rejected'
 
 export type SavedJob = {
   id: string
   title: string
+  company: string
   location: string
-  score: number
+  apply_link: string
+  score: number | null // null: saved before it was scored
+  status: JobStatus
+  cover_letter: string // '' if there is none yet
   reason: string
 }
 
@@ -20,7 +33,7 @@ export type SavedJob = {
 export type ToolOutput = {
   error?: string
   jobs?: Job[]
-  match_type?: string
+  searched?: Record<string, number> // place -> how many jobs it had
   match_score?: number
   matching_skills?: string[]
   missing_skills?: string[]
@@ -43,6 +56,8 @@ export type Chat = {
   error: string | null
 }
 
+export type ChatInfo = { id: string; title: string }
+
 export class ApiError extends Error {
   status: number
 
@@ -56,6 +71,12 @@ export class ApiError extends Error {
 // The token proves who we are. It stays in the browser, so a refresh does not log you out.
 export type Session = { token: string; email: string; name?: string }
 const STORAGE_KEY = 'job-agent-session'
+
+// The chat that is open in this browser tab, so a refresh shows it again.
+const CHAT_KEY = 'job-agent-chat'
+export const loadOpenChat = () => sessionStorage.getItem(CHAT_KEY)
+export const saveOpenChat = (id: string | null) =>
+  id ? sessionStorage.setItem(CHAT_KEY, id) : sessionStorage.removeItem(CHAT_KEY)
 
 export function loadSession(): Session | null {
   return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
@@ -82,6 +103,7 @@ async function startSession(path: string, data: object) {
 
 export function logOut() {
   post('/logout').catch(() => {}) // the request already holds the token, so we can forget it now
+  saveOpenChat(null)
   localStorage.removeItem(STORAGE_KEY)
 }
 
@@ -107,19 +129,26 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return body
 }
 
-function post<T>(path: string, data: object = {}) {
+const post = <T>(path: string, data: object = {}) => send<T>('POST', path, data)
+
+function send<T>(method: 'POST' | 'PUT' | 'PATCH', path: string, data: object) {
   return request<T>(path, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   })
 }
 
-export async function createChat(resume: File | null) {
+export const createChat = async () => (await post<{ chat_id: string }>('/chats')).chat_id
+export const listChats = () => request<ChatInfo[]>('/chats')
+export const deleteChat = (id: string) => request(`/chats/${id}`, { method: 'DELETE' })
+
+export const readResume = async () => (await request<{ name: string | null }>('/resume')).name
+export const deleteResume = () => request('/resume', { method: 'DELETE' })
+export async function saveResume(file: File) {
   const form = new FormData()
-  if (resume) form.append('resume', resume)
-  const options = resume ? { method: 'POST', body: form } : { method: 'POST' }
-  return (await request<{ chat_id: string }>('/chats', options)).chat_id
+  form.append('resume', file)
+  return (await request<{ name: string }>('/resume', { method: 'POST', body: form })).name
 }
 
 export const readChat = (id: string) => request<Chat>(`/chats/${id}`)
@@ -127,3 +156,11 @@ export const sendMessage = (id: string, text: string) => post<Chat>(`/chats/${id
 export const sendApproval = (id: string, approved: boolean) => post<Chat>(`/chats/${id}/approval`, { approved })
 export const retryChat = (id: string) => post<Chat>(`/chats/${id}/retry`)
 export const readSavedJobs = () => request<SavedJob[]>('/saved-jobs')
+export const saveJob = (chatId: string, jobId: string) => post<SavedJob[]>(`/chats/${chatId}/jobs/${jobId}/save`)
+const savedJob = (id: string) => `/saved-jobs/${encodeURIComponent(id)}`
+export const removeJob = (id: string) => request<SavedJob[]>(savedJob(id), { method: 'DELETE' })
+export const updateJob = (id: string, change: { status?: JobStatus; cover_letter?: string }) =>
+  send<SavedJob[]>('PATCH', savedJob(id), change)
+export const writeLetter = (id: string) => post<SavedJob[]>(`${savedJob(id)}/cover-letter`)
+export const readLocations = () => request<string[]>('/locations')
+export const saveLocations = (locations: string[]) => send<string[]>('PUT', '/locations', { locations })

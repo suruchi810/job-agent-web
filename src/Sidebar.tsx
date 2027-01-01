@@ -1,20 +1,28 @@
-import type { SavedJob } from './api'
+import type { ChatInfo } from './api'
+import { ChatList } from './ChatList'
 import { Icon } from './Icon'
+import { Locations } from './Locations'
 import { ResumeCard } from './ResumeCard'
-import { ScoreRing } from './Results'
 
 type Props = {
   name: string
-  resume: File | null
-  savedJobs: SavedJob[]
+  chats: ChatInfo[]
+  chatId: string | null
+  resume: string | null
+  savedCount: number
+  savedOpen: boolean // the saved jobs page is open
   locked: boolean
   canStartNew: boolean
   onNewChat: () => void
-  onChooseResume: (file: File | null) => Promise<boolean>
+  onOpenChat: (id: string) => void
+  onDeleteChat: (id: string) => void
+  onChooseResume: (file: File) => Promise<boolean>
+  onDeleteResume: () => void
+  onOpenSaved: () => void
   onLogout: () => void
 }
 
-export function Sidebar({ name, resume, savedJobs, locked, canStartNew, ...actions }: Props) {
+export function Sidebar({ name, chats, chatId, resume, savedCount, savedOpen, locked, canStartNew, ...actions }: Props) {
   return (
     <aside id="sidebar">
       <h1 className="brand">
@@ -25,24 +33,26 @@ export function Sidebar({ name, resume, savedJobs, locked, canStartNew, ...actio
         <Icon name="plus" />
         New chat
       </button>
+      <button className="side-button saved-link" onClick={actions.onOpenSaved} aria-current={savedOpen ? 'page' : undefined}>
+        <Icon name="save" />
+        Saved jobs
+        <span>{savedCount}</span>
+      </button>
 
-      <ResumeCard resume={resume} locked={locked} onChoose={actions.onChooseResume} />
-
-      <section className="saved-section">
-        <h2>Saved jobs</h2>
-        {savedJobs.length === 0 && <p className="side-note">Jobs you approve will appear here.</p>}
-        <ul className="saved">
-          {savedJobs.map((job) => (
-            <li key={job.id}>
-              <ScoreRing score={job.score} />
-              <div>
-                <b>{job.title}</b>
-                <p>{job.location}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <ChatList
+        chats={chats}
+        openId={chatId}
+        locked={locked}
+        onOpen={actions.onOpenChat}
+        onDelete={actions.onDeleteChat}
+      />
+      <ResumeCard
+        resume={resume}
+        locked={locked}
+        onChoose={actions.onChooseResume}
+        onDelete={actions.onDeleteResume}
+      />
+      <Locations />
 
       <div className="account">
         <span title={name}>{name}</span>

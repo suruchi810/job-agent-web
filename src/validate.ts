@@ -44,3 +44,12 @@ export function checkRepeated(repeated: string, password: string) {
   if (!repeated) return 'Enter the password again.'
   return repeated === password ? '' : 'The two passwords are not the same.'
 }
+
+export const MAX_LOCATIONS = 5
+
+export function checkLocation(text: string, places: string[]) {
+  const place = text.trim().replace(/\s+/g, ' ')
+  if (place.length < 2 || !/^[a-z .'-]+$/i.test(place)) return 'Write the place in English letters, like Raipur.'
+  if (places.some((other) => other.toLowerCase() === place.toLowerCase())) return `${place} is already in the list.`
+  return ''
+}

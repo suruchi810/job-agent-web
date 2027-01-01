@@ -115,7 +115,7 @@ export function ResumeScan() {
         </div>
       </div>
       <figcaption>
-        Example with a made-up resume
+        Example with a made-up resume and jobs
         <button type="button" onClick={() => setPlaying(!playing)}>
           {playing ? 'Pause' : 'Play'}
         </button>

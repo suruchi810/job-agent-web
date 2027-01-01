@@ -3,23 +3,22 @@ import type { DragEvent } from 'react'
 import { Icon } from './Icon'
 
 type Props = {
-  resume: File | null
+  resume: string | null // the file name; null means the sample
   locked: boolean
-  onChoose: (file: File | null) => Promise<boolean>
+  onChoose: (file: File) => Promise<boolean>
+  onDelete: () => void
 }
 
-function fileSize(bytes: number) {
-  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
-}
+const DELETE_QUESTION = 'Delete your resume? The chats and cover letters made from it are deleted too. Your saved jobs stay.'
 
 // Shows which resume the agent is using. A new one can be picked or dropped here.
-export function ResumeCard({ resume, locked, onChoose }: Props) {
+export function ResumeCard({ resume, locked, onChoose, onDelete }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(false)
 
-  async function choose(file: File | null | undefined) {
-    if (file === undefined || locked) return
+  async function choose(file: File | undefined) {
+    if (!file || locked) return
     setUploading(true)
     await onChoose(file)
     setUploading(false)
@@ -32,7 +31,7 @@ export function ResumeCard({ resume, locked, onChoose }: Props) {
   }
 
   let note = 'Made-up, for trying the app'
-  if (resume) note = `${fileSize(resume.size)}, in use`
+  if (resume) note = 'Saved in your account'
   if (uploading) note = 'Reading the PDF'
 
   return (
@@ -53,7 +52,7 @@ export function ResumeCard({ resume, locked, onChoose }: Props) {
           <Icon name="resume" />
         </span>
         <div>
-          <b className="file" title={resume?.name}>{resume ? resume.name : 'Sample resume'}</b>
+          <b className="file" title={resume ?? undefined}>{resume ?? 'Sample resume'}</b>
           <p role="status">{note}</p>
         </div>
       </div>
@@ -73,12 +72,12 @@ export function ResumeCard({ resume, locked, onChoose }: Props) {
         {resume ? 'Change PDF' : 'Use your own PDF'}
       </button>
       {resume && (
-        <button className="resume-reset" onClick={() => choose(null)} disabled={locked}>
-          Go back to the sample
+        <button className="resume-reset" onClick={() => window.confirm(DELETE_QUESTION) && onDelete()} disabled={locked}>
+          Delete my resume
         </button>
       )}
       <p className="side-note">
-        {dragging ? 'Drop the PDF to use it.' : 'Or drop a PDF here, up to 5 MB. It starts a new chat, and its text is sent to Groq.'}
+        {dragging ? 'Drop the PDF to use it.' : 'Or drop a PDF here, up to 5 MB. Its text is saved in your account and sent to Groq.'}
       </p>
     </section>
   )

@@ -1,4 +1,5 @@
-import type { Job, ToolOutput } from './api'
+import type { Job } from './api'
+import type { Turn } from './turns'
 
 // Same limits as verdict_from_score() in the backend.
 function verdict(score: number) {
@@ -20,6 +21,16 @@ export function ScoreRing({ score, large = false }: { score: number; large?: boo
   )
 }
 
+// Opens the real job post. The link comes from the job site, never from the LLM.
+export function ApplyLink({ job }: { job?: { title: string; apply_link: string } }) {
+  if (!job?.apply_link) return null
+  return (
+    <a className="apply" href={job.apply_link} target="_blank" rel="noopener noreferrer" aria-label={`Apply for ${job.title}`}>
+      Apply
+    </a>
+  )
+}
+
 function Skills({ title, items, kind }: { title: string; items?: string[]; kind: 'have' | 'missing' }) {
   if (!items?.length) return null
   return (
@@ -34,47 +45,103 @@ function Skills({ title, items, kind }: { title: string; items?: string[]; kind:
   )
 }
 
-// All scored jobs, best first. The top one is shown large, with its skills.
-export function Results({ jobs, results }: { jobs: Map<string, Job>; results: Map<string, ToolOutput> }) {
-  const ranked = [...results].sort((a, b) => (b[1].match_score ?? 0) - (a[1].match_score ?? 0))
-  if (ranked.length === 0) return null
+// The best job is shown large. Every other job found is listed below it, by place, in the user's order.
+type Props = {
+  jobs: Map<string, Job>
+  turn: Turn
+  savedIds: Set<string>
+  disabled: boolean
+  onSave: (id: string) => void
+}
 
-  const [[topId, top], ...others] = ranked
-  const topScore = top.match_score ?? 0
-  const tie = others.length > 0 && others[0][1].match_score === topScore
-  const place = (id: string) => [jobs.get(id)?.location, jobs.get(id)?.experience].filter(Boolean).join(', ')
+export function Results({ jobs, turn, savedIds, disabled, onSave }: Props) {
+  const { results, tools } = turn
+  const score = (id: string) => results.get(id)?.match_score ?? -1 // -1: not scored
+  const searches = tools.map((tool) => tool.output)
+  const found = searches.flatMap((output) => output.jobs ?? []).map((job) => job.id)
+  const ids = [...new Set([...found, ...results.keys()])].sort((a, b) => score(b) - score(a))
+  if (ids.length === 0) return null
+
+  const hasScores = results.size > 0
+  const topId = ids[0]
+  const top = results.get(topId)
+  const topScore = score(topId)
+  const topJob = jobs.get(topId)
+  const others = hasScores ? ids.slice(1) : ids
+  const tie = results.size > 1 && score(ids[1]) === topScore
+
+  const placeOf = (id: string) => jobs.get(id)?.place ?? 'Other'
+  const places = new Set([...searches.flatMap((output) => Object.keys(output.searched ?? {})), ...others.map(placeOf)])
+  const groups = [...places]
+    .map((place) => ({ place, ids: others.filter((id) => placeOf(id) === place) }))
+    .filter((group) => group.ids.length > 0)
+
+  const details = (id: string) => {
+    const job = jobs.get(id)
+    if (!job) return ''
+    const experience = job.experience === 'Not mentioned' ? '' : job.experience
+    return [job.company, job.location, job.remote && 'Remote', experience].filter(Boolean).join(' · ')
+  }
+
+  const actions = (job?: Job) => {
+    if (!job) return null
+    const saved = savedIds.has(job.uid)
+    return (
+      <div className="job-actions">
+        <button
+          className="save"
+          onClick={() => onSave(job.id)}
+          disabled={saved || disabled}
+          aria-label={`${saved ? 'Saved' : 'Save'} ${job.title}`}
+        >
+          {saved ? 'Saved' : 'Save'}
+        </button>
+        <ApplyLink job={job} />
+      </div>
+    )
+  }
 
   return (
     <section className="results">
-      <div className="top-job">
-        <ScoreRing score={topScore} large />
-        <div>
-          <h2>{jobs.get(topId)?.title ?? `Job ${topId}`}</h2>
-          <p>{place(topId)}</p>
-          <p className="verdict">
-            {verdict(topScore)}
-            {others.length > 0 && (tie ? ', joint highest score' : `, highest of ${ranked.length} jobs`)}
-          </p>
-        </div>
-      </div>
-      <Skills title="You have" items={top.matching_skills} kind="have" />
-      <Skills title="Still missing" items={top.missing_skills} kind="missing" />
-      {others.length > 0 && (
-        <ul className="other-jobs">
-          {others.map(([id, report]) => (
-            <li key={id}>
-              <ScoreRing score={report.match_score ?? 0} />
-              <div>
-                <b>{jobs.get(id)?.title ?? `Job ${id}`}</b>
-                <p>{place(id)}</p>
-              </div>
-              {report.missing_skills && report.missing_skills.length > 0 && (
-                <p className="lacks">Missing {report.missing_skills.join(', ')}</p>
-              )}
-            </li>
-          ))}
-        </ul>
+      {top && (
+        <>
+          <div className="top-job">
+            <ScoreRing score={topScore} large />
+            <div>
+              <h2>{topJob?.title ?? `Job ${topId}`}</h2>
+              <p>{details(topId)}</p>
+              <p className="verdict">
+                {verdict(topScore)}
+                {results.size > 1 && (tie ? ', joint highest score' : `, highest of ${results.size} scored jobs`)}
+              </p>
+              {topJob && <p className="posted">Posted {topJob.posted}{topJob.source && ` on ${topJob.source}`}</p>}
+            </div>
+            {actions(topJob)}
+          </div>
+          <Skills title="You have" items={top.matching_skills} kind="have" />
+          <Skills title="Still missing" items={top.missing_skills} kind="missing" />
+        </>
       )}
+      {groups.map((group) => (
+        <div key={group.place} className="other-jobs">
+          <h3>{hasScores ? `More in ${group.place}` : group.place}</h3>
+          <ul>
+            {group.ids.map((id) => (
+              <li key={id}>
+                {results.has(id) ? <ScoreRing score={score(id)} /> : <span className="not-scored">Not scored</span>}
+                <div>
+                  <b>{jobs.get(id)?.title ?? `Job ${id}`}</b>
+                  <p>{details(id)}</p>
+                </div>
+                {actions(jobs.get(id))}
+                {Boolean(results.get(id)?.missing_skills?.length) && (
+                  <p className="lacks">Missing {results.get(id)?.missing_skills?.join(', ')}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </section>
   )
 }

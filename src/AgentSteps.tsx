@@ -14,7 +14,7 @@ const ICONS: Record<string, IconName> = {
 
 function jobName(jobs: Jobs, id: string) {
   const job = jobs.get(id?.toUpperCase())
-  return job ? `${job.title}, ${job.location}` : `job ${id}`
+  return job ? `${job.title}, ${job.company}` : `job ${id}`
 }
 
 // A plain-English title for each tool call.
@@ -22,9 +22,11 @@ function describe({ name, input, output }: ToolStep, jobs: Jobs) {
   if (name === 'read_resume') return 'Read your resume'
   if (name === 'search_jobs') {
     const count = output.jobs?.length ?? 0
-    // The backend says "some words only" when no job has every word of the search.
-    const kind = output.match_type === 'some words only' ? 'similar ' : ''
-    return `Searched “${input.keyword}”: ${count} ${kind}${count === 1 ? 'job' : 'jobs'} found`
+    // With several places, show the count of each one, for example "Bhilai (0), Raipur (2)".
+    const places = Object.entries(output.searched ?? {})
+    const where = places.length > 1 ? places.map(([place, found]) => `${place} (${found})`).join(', ') : places[0]?.[0]
+    const search = `“${input.role}”${where ? ` in ${where}` : ''}`
+    return output.error ? `Could not search ${search}` : `Searched ${search}: ${count} ${count === 1 ? 'job' : 'jobs'} found`
   }
   if (name === 'match_score') return `${output.error ? 'Could not score' : 'Scored'} ${jobName(jobs, input.job_id)}`
   if (name === 'save_job') {
@@ -53,7 +55,7 @@ function FoundJobs({ found, results }: { found: Job[]; results: Reports }) {
     <ul className="found">
       {found.map((job) => (
         <li key={job.id}>
-          <span>{job.title}, {job.location}</span>
+          <span>{job.title}, {job.company}, {job.location}</span>
           {results.has(job.id) ? <b>{results.get(job.id)?.match_score}/100</b> : <span>Not picked</span>}
         </li>
       ))}

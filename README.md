@@ -6,9 +6,14 @@ The web front end for my [Job Agent backend](https://github.com/suruchi810/job-a
 
 ## Features
 - Log in with your own account; chats and saved jobs are private to each user
+- Real, current jobs in India, grouped by place, each with a link to apply
+- Add, remove and order the locations to search
+- Track each application: Saved, Applied, Interview, Offer or Rejected
+- Write a cover letter for a saved job, then edit and copy it
+- Your resume and chats are saved, so a refresh or a new login loses nothing
 - See each step the agent takes, and open it to read the tool's input and output
 - See which jobs the agent picked, and a ranking of their scores
-- Approve or reject a job before it is saved
+- Save a job with one click, or let the agent ask you before it saves one
 - Upload your own resume (PDF)
 - Clear messages when the backend is off or the free AI limit is finished
 
@@ -28,10 +33,14 @@ React website (5173) ──► /api ──► FastAPI backend (8000) ──► a
 | `src/useAgentChat.ts` | Chat state: sending, polling, approval, errors |
 | `src/App.tsx` | Shows the login page or the chat |
 | `src/ChatPage.tsx` | The chat page |
-| `src/Sidebar.tsx` | Saved jobs and account |
+| `src/SavedPage.tsx` | Saved jobs with their status |
+| `src/CoverLetter.tsx` | Write, edit and copy a cover letter |
+| `src/Sidebar.tsx` | Menu, resume, locations and account |
+| `src/ChatList.tsx` | The saved chats |
+| `src/Locations.tsx` | The places to search, in order |
 | `src/ResumeCard.tsx` | Resume upload, by button or drag and drop |
 | `src/AgentSteps.tsx` | The timeline of what the agent did |
-| `src/Results.tsx` | Scored jobs, best first |
+| `src/Results.tsx` | The best job, then every other job by place |
 | `src/turns.ts` | Groups the steps by question |
 
 ## Tech stack

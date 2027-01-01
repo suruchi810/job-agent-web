@@ -10,6 +10,7 @@ const PATHS = {
   logout: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',
   menu: 'M4 7h16M4 12h16M4 17h16',
   close: 'M6 6l12 12M18 6L6 18',
+  up: 'M6 14l6-6 6 6',
   chevron: 'M9 6l6 6-6 6',
   compass: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z',
 }
