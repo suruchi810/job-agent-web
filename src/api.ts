@@ -52,11 +52,53 @@ export class ApiError extends Error {
   }
 }
 
+// ---------- Login ----------
+// The token proves who we are. It stays in the browser, so a refresh does not log you out.
+export type Session = { token: string; email: string; name?: string }
+const STORAGE_KEY = 'job-agent-session'
+
+export function loadSession(): Session | null {
+  return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
+}
+
+let loginExpired = () => {}
+
+export function onLoginExpired(action: () => void) {
+  loginExpired = action
+  return () => {
+    loginExpired = () => {}
+  }
+}
+
+export const logIn = (email: string, password: string) => startSession('/login', { email, password })
+export const signUp = (name: string, email: string, password: string) =>
+  startSession('/signup', { name, email, password })
+
+async function startSession(path: string, data: object) {
+  const session = await post<Session>(path, data)
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+  return session
+}
+
+export function logOut() {
+  post('/logout').catch(() => {}) // the request already holds the token, so we can forget it now
+  localStorage.removeItem(STORAGE_KEY)
+}
+
+// ---------- Requests ----------
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, options).catch(() => null)
+  const headers = new Headers(options?.headers)
+  const token = loadSession()?.token
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+
+  const response = await fetch(`/api${path}`, { ...options, headers }).catch(() => null)
   const body = await response?.json().catch(() => null)
   if (!response || body === null || body === undefined) {
     throw new ApiError('Cannot reach the backend. Check that it is running on port 8000.', 0)
+  }
+  if (response.status === 401 && token === loadSession()?.token) {
+    localStorage.removeItem(STORAGE_KEY)
+    loginExpired()
   }
   if (!response.ok) {
     const message = typeof body.detail === 'string' ? body.detail : 'The backend did not accept this request.'

@@ -2,9 +2,10 @@
 
 The web front end for my [Job Agent backend](https://github.com/suruchi810/job-agent): chat with an AI agent, watch every tool it uses, and approve a job before it is saved.
 
-![The agent compares three jobs and asks before saving one](docs/approval.png)
+![The agent compared three demo jobs and asks before saving the best one](docs/result.png)
 
 ## Features
+- Log in with your own account; chats and saved jobs are private to each user
 - See each step the agent takes, and open it to read the tool's input and output
 - See which jobs the agent picked, and a ranking of their scores
 - Approve or reject a job before it is saved
@@ -20,10 +21,18 @@ React website (5173) ──► /api ──► FastAPI backend (8000) ──► a
 
 | File | Job |
 |---|---|
-| `src/api.ts` | Calls to the backend, and the data types |
+| `src/api.ts` | Calls to the backend, the login token and the data types |
+| `src/LoginPage.tsx` | Log in or create an account |
+| `src/validate.ts` | Checks for the login and signup fields |
+| `src/ResumeScan.tsx` | The animated example on the login page |
 | `src/useAgentChat.ts` | Chat state: sending, polling, approval, errors |
-| `src/App.tsx` | The page |
-| `src/ToolCard.tsx` | One agent step, the picked jobs and the ranking |
+| `src/App.tsx` | Shows the login page or the chat |
+| `src/ChatPage.tsx` | The chat page |
+| `src/Sidebar.tsx` | Saved jobs and account |
+| `src/ResumeCard.tsx` | Resume upload, by button or drag and drop |
+| `src/AgentSteps.tsx` | The timeline of what the agent did |
+| `src/Results.tsx` | Scored jobs, best first |
+| `src/turns.ts` | Groups the steps by question |
 
 ## Tech stack
 React · TypeScript · Vite
