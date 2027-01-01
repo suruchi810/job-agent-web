@@ -208,6 +208,10 @@ pre { max-height: 220px; overflow: auto; margin-top: 4px; padding: 12px; border:
 .send { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 12px; background: var(--blue); color: #fff; transition: background-color 0.15s; }
 .send:hover:enabled { background: var(--blue-dark); }
 .send:disabled { background: #e2e7f2; color: var(--mute); }
+.mic { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--mute); transition: background-color 0.15s; }
+.mic:hover { background: var(--tint); color: var(--blue); }
+.mic.listening { background: var(--red); color: #fff; animation: listening 1.4s ease-in-out infinite; }
+@keyframes listening { 50% { box-shadow: 0 0 0 5px #b3261e33; } }
 
 /* Login */
 .login-page { min-height: 100dvh; display: grid; grid-template-columns: 1fr 1fr; }

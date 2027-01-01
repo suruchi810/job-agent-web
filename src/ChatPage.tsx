@@ -10,6 +10,9 @@ import { SavedPage } from './SavedPage'
 import { Sidebar } from './Sidebar'
 import { findJobs, groupTurns } from './turns'
 import { useAgentChat } from './useAgentChat'
+import { useVoiceInput } from './useVoiceInput'
+
+const MAX_LENGTH = 2000
 
 const EXAMPLES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'score', title: 'Find my best match', text: 'Mere resume ke liye best job dhoondo aur save karo' },
@@ -23,6 +26,10 @@ export function ChatPage({ name, onLogout }: { name: string; onLogout: () => voi
   const [menuOpen, setMenuOpen] = useState(false) // only used on small screens
   const [savedOpen, setSavedOpen] = useState(false) // show the saved jobs page instead of the chat
   const endRef = useRef<HTMLDivElement>(null)
+  const typedRef = useRef('') // the text that was in the box before the user started speaking
+  const voice = useVoiceInput((spoken) => {
+    setText([typedRef.current, spoken.trim()].filter(Boolean).join(' ').slice(0, MAX_LENGTH))
+  })
 
   const jobs = findJobs(chat.steps)
   const turns = groupTurns(chat.steps)
@@ -45,7 +52,14 @@ export function ChatPage({ name, onLogout }: { name: string; onLogout: () => voi
 
   async function send(message: string) {
     if (!canSend || !message.trim()) return
+    voice.cancel()
     if (await actions.send(message.trim())) setText('')
+  }
+
+  function toggleVoice() {
+    if (voice.listening) return voice.stop()
+    typedRef.current = text.trim()
+    voice.start()
   }
 
   function submit(event: FormEvent) {
@@ -98,6 +112,7 @@ export function ChatPage({ name, onLogout }: { name: string; onLogout: () => voi
         }}
         onDeleteChat={actions.deleteChat}
         onOpenSaved={() => {
+          voice.cancel()
           setSavedOpen(true)
           setMenuOpen(false)
         }}
@@ -200,16 +215,37 @@ export function ChatPage({ name, onLogout }: { name: string; onLogout: () => voi
 
             <form className="composer" onSubmit={submit}>
               {error && <p className="error" role="alert">{error}</p>}
+              {voice.error && <p className="error" role="alert">{voice.error}</p>}
               <div className="composer-box">
                 <textarea
                   rows={1}
                   value={text}
-                  onChange={(event) => setText(event.target.value)}
+                  onChange={(event) => {
+                    voice.cancel() // typing takes over from speaking
+                    setText(event.target.value)
+                  }}
                   onKeyDown={onKeyDown}
-                  placeholder={chat.status === 'waiting_approval' ? 'Answer the question above first' : 'Ask about jobs'}
+                  placeholder={
+                    voice.listening
+                      ? 'Listening…'
+                      : chat.status === 'waiting_approval'
+                        ? 'Answer the question above first'
+                        : 'Ask about jobs'
+                  }
                   aria-label="Your message"
-                  maxLength={2000}
+                  maxLength={MAX_LENGTH}
                 />
+                {voice.supported && (
+                  <button
+                    type="button"
+                    className={voice.listening ? 'mic listening' : 'mic'}
+                    onClick={toggleVoice}
+                    aria-label={voice.listening ? 'Stop voice typing' : 'Speak your message'}
+                    title={voice.listening ? 'Stop voice typing' : 'Speak your message'}
+                  >
+                    <Icon name={voice.listening ? 'stop' : 'mic'} />
+                  </button>
+                )}
                 <button className="send" disabled={!canSend || !text.trim()} aria-label="Send">
                   <Icon name="send" />
                 </button>

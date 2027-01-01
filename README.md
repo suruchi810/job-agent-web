@@ -10,6 +10,7 @@ The web front end for my [Job Agent backend](https://github.com/suruchi810/job-a
 - Add, remove and order the locations to search
 - Track each application: Saved, Applied, Interview, Offer or Rejected
 - Write a cover letter for a saved job, then edit and copy it
+- Speak your question with the mic button (in browsers with speech recognition, such as Chrome and Edge)
 - Your resume and chats are saved, so a refresh or a new login loses nothing
 - See each step the agent takes, and open it to read the tool's input and output
 - See which jobs the agent picked, and a ranking of their scores
@@ -31,6 +32,7 @@ React website (5173) ──► /api ──► FastAPI backend (8000) ──► a
 | `src/validate.ts` | Checks for the login and signup fields |
 | `src/ResumeScan.tsx` | The animated example on the login page |
 | `src/useAgentChat.ts` | Chat state: sending, polling, approval, errors |
+| `src/useVoiceInput.ts` | Voice typing for the message box |
 | `src/App.tsx` | Shows the login page or the chat |
 | `src/ChatPage.tsx` | The chat page |
 | `src/SavedPage.tsx` | Saved jobs with their status |
